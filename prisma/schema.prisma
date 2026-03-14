@@ -1,0 +1,230 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum SubjectCode {
+  GEOGRAPHY
+  ENGLISH
+  HISTORY
+  STATISTICS
+  CALCULUS
+}
+
+enum DocumentType {
+  ASSESSMENT_SPECIFICATION
+  PERFORMANCE_STANDARD
+  EXAM_PAPER
+  MARKING_SCHEDULE
+  EXEMPLAR
+  REPORT
+  TEACHER_NOTE
+  GENERATED_MOCK_EXAM
+  GENERATED_CURRICULUM_PLAN
+}
+
+enum Difficulty {
+  FOUNDATION
+  DEVELOPING
+  SCHOLARSHIP
+  STRETCH
+}
+
+model User {
+  id             String           @id @default(cuid())
+  email          String           @unique
+  name           String
+  role           String
+  demoPassword   String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  generatedExams GeneratedExam[]
+  submissions    Submission[]
+  feedbackReports FeedbackReport[]
+  curriculumPlans CurriculumPlan[]
+}
+
+model Subject {
+  id              String           @id @default(cuid())
+  code            SubjectCode      @unique
+  slug            String           @unique
+  name            String
+  description     String
+  shortStatus     String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  documents       Document[]
+  examBlueprints  ExamBlueprint[]
+  generatedExams  GeneratedExam[]
+  submissions     Submission[]
+  curriculumPlans CurriculumPlan[]
+}
+
+model Document {
+  id                 String       @id @default(cuid())
+  title              String
+  subjectId          String
+  subject            Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  year               Int?
+  type               DocumentType
+  tags               Json
+  themes             Json
+  questionArchetypes Json
+  difficulty         Difficulty
+  summary            String
+  extractedText      String
+  metadataJson       Json
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+}
+
+model ExamBlueprint {
+  id                 String          @id @default(cuid())
+  title              String
+  subjectId          String
+  subject            Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  difficulty         Difficulty
+  examLengthMinutes  Int
+  questionCount      Int
+  topicCoverage      Json
+  strengths          Json
+  weaknesses         Json
+  teacherNotes       String
+  structureSimilarity String
+  rationale          String
+  blueprintJson      Json
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  generatedExams     GeneratedExam[]
+}
+
+model GeneratedExam {
+  id                 String        @id @default(cuid())
+  title              String
+  subjectId          String
+  subject            Subject       @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  blueprintId        String?
+  blueprint          ExamBlueprint? @relation(fields: [blueprintId], references: [id], onDelete: SetNull)
+  userId             String?
+  user               User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  difficulty         Difficulty
+  examLengthMinutes  Int
+  questionCount      Int
+  instructions       String
+  rationale          String
+  status             String
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  sections           ExamSection[]
+  markingGuide       MarkingGuide?
+  submissions        Submission[]
+}
+
+model ExamSection {
+  id                String        @id @default(cuid())
+  generatedExamId   String
+  generatedExam     GeneratedExam @relation(fields: [generatedExamId], references: [id], onDelete: Cascade)
+  title             String
+  instructions      String
+  order             Int
+  estimatedMinutes  Int
+  questions         Question[]
+}
+
+model Question {
+  id              String      @id @default(cuid())
+  sectionId       String
+  section         ExamSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  order           Int
+  prompt          String
+  theme           String
+  archetype       String
+  indicativeMarks Int
+  rubricPoints    Json
+}
+
+model MarkingGuide {
+  id              String        @id @default(cuid())
+  generatedExamId String        @unique
+  generatedExam   GeneratedExam @relation(fields: [generatedExamId], references: [id], onDelete: Cascade)
+  overview        String
+  generalNotes    String
+  criteria        Json
+  teacherOnlyNotes String
+}
+
+model Submission {
+  id              String         @id @default(cuid())
+  subjectId       String
+  subject         Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  generatedExamId String?
+  generatedExam   GeneratedExam? @relation(fields: [generatedExamId], references: [id], onDelete: SetNull)
+  userId          String?
+  user            User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  studentAlias    String
+  responseText    String
+  scoreSuggestion Int?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  feedbackReport  FeedbackReport?
+}
+
+model FeedbackReport {
+  id               String      @id @default(cuid())
+  submissionId     String      @unique
+  submission       Submission  @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  userId           String?
+  user             User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  suggestedScore   Int
+  overrideScore    Int?
+  performanceBand  String
+  strengths        Json
+  improvementAreas Json
+  rubricComments   Json
+  teacherNotes     String
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+}
+
+model CurriculumPlan {
+  id              String           @id @default(cuid())
+  title           String
+  subjectId       String
+  subject         Subject          @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  userId          String?
+  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  assessmentDate  DateTime
+  durationWeeks   Int
+  sessionsPerWeek Int
+  topicPriorities Json
+  studentGaps     Json
+  rationale       String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  weeks           CurriculumWeek[]
+}
+
+model CurriculumWeek {
+  id             String         @id @default(cuid())
+  planId         String
+  plan           CurriculumPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  weekNumber     Int
+  focusTheme     String
+  objectives     Json
+  activities     Json
+  homework       String
+  techniqueFocus String
+  checkpoint     String?
+}
+
+model AppConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
